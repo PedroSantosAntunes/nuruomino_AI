@@ -42,158 +42,6 @@ all_pieces = {
 }
 
 
-def helper_print(piece_data, letter):
-    coords, x_coords = piece_data
-
-    # Find the bounding box of all coordinates to print the minimal grid
-    all_points = coords + x_coords
-    min_r = min(p[0] for p in all_points)
-    max_r = max(p[0] for p in all_points)
-    min_c = min(p[1] for p in all_points)
-    max_c = max(p[1] for p in all_points)
-
-    # Create empty grid with dots
-    rows = max_r - min_r + 1
-    cols = max_c - min_c + 1
-    grid = [["." for _ in range(cols)] for _ in range(rows)]
-
-    # Fill letter coords
-    for r, c in coords:
-        grid[r - min_r][c - min_c] = letter
-
-    # Fill X coords
-    for r, c in x_coords:
-        grid[r - min_r][c - min_c] = "X"
-
-    # Print grid
-    for row in grid:
-        print(" ".join(row))
-    print()  # Blank line after each piece
-
-def print_all_pieces():
-    for piece_type, shapes in all_pieces.items():
-        print(f"Type {piece_type}:")
-        for i, piece_data in enumerate(shapes, 1):
-            print(f"Shape {piece_type}{i}:")
-            helper_print(piece_data, piece_type)
-
-def print_colored_matrix(matrix):
-    # ANSI escape color codes
-    COLORS = {
-        'T': '\033[95m',  # Magenta
-        'L': '\033[94m',  # Blue
-        'S': '\033[92m',  # Green
-        'I': '\033[96m',  # Cyan
-        'X': '\033[91m',  # Red
-    }
-    RESET = '\033[0m'
-
-    for row in matrix:
-        for val in row:
-            color = COLORS.get(val, '') if isinstance(val, str) else ''
-            print(f"{color}{val}{RESET}", end=' ')
-        print()
-
-def print_colored_numbers(grid):
-    # ANSI color codes (foreground)
-    COLORS = [
-        '\033[91m',  # Red
-        '\033[92m',  # Green
-        '\033[93m',  # Yellow
-        '\033[94m',  # Blue
-        '\033[95m',  # Magenta
-        '\033[96m',  # Cyan
-        '\033[90m',  # Gray
-        '\033[97m',  # White
-    ]
-    RESET = '\033[0m'
-
-    # Assign a color to each unique number
-    unique_vals = sorted(set(val for row in grid for val in row))
-    color_map = {val: COLORS[i % len(COLORS)] for i, val in enumerate(unique_vals)}
-
-    # Print the grid
-    for row in grid:
-        for val in row:
-            color = color_map[val]
-            print(f"{color}{val:3}{RESET}", end=" ")
-        print()
-
-def print_actions(actions_by_region):
-    for region_number, actions in enumerate(actions_by_region):
-        if region_number == 0:
-            continue  # Skip the dummy/empty Region 0
-
-        print(f"Region {region_number}:")
-        if not actions:
-            print("  No actions available.")
-            continue
-
-        for i, (region, piece, to_fill, to_block) in enumerate(actions, start=1):
-            print(f"  Action {i}:")
-            print(f"    Piece        : {piece}")
-            print(f"    To Fill      : {to_fill}")
-            print(f"    To Block     : {to_block}")
-        print()  # Blank line between regions
-
-
-def print_colored_matrix_with_piece(matrix, placed):
-    # ANSI escape color codes
-    COLORS = {
-        'T': '\033[95m',  # Magenta
-        'L': '\033[94m',  # Blue
-        'S': '\033[92m',  # Green
-        'I': '\033[96m',  # Cyan
-        'X': '\033[91m',  # Red
-        'PLACED': '\033[100m',  # Red
-    }
-    RESET = '\033[0m'
-
-    # Determine max width needed per cell
-    max_width = 0
-    for row in matrix:
-        for val in row:
-            val_str = str(val)
-            if len(val_str) > max_width:
-                max_width = len(val_str)
-    max_width += 1  # add a space padding
-
-    for row_num, row in enumerate(matrix):
-        for col_num, val in enumerate(row):
-            if((row_num,col_num) in placed):
-                color = COLORS.get('PLACED')
-            else:
-                color = COLORS.get(val, '') if isinstance(val, str) else ''
-            val_str = str(val)
-            # Left-align each cell padded with spaces
-            print(f"{color}{val_str:<{max_width}}{RESET}", end='')
-        print()
-
-
-def print_colored_matrix_with_dim(matrix):
-    COLORS = {
-        'T': '\033[95m',  # Magenta
-        'L': '\033[94m',  # Blue
-        'S': '\033[92m',  # Green
-        'I': '\033[96m',  # Cyan
-        'X': '\033[91m',  # Red
-    }
-    DIM = '\033[2m'
-    RESET = '\033[0m'
-
-    for row in matrix:
-        for val in row:
-            if isinstance(val, tuple) and val[0] == 'dim':
-                piece = val[1]
-                color = COLORS.get(piece, '')  # Same color but dimmed
-                print(f"{DIM}{color}{piece}{RESET}", end=' ')
-            else:
-                color = COLORS.get(val, '') if isinstance(val, str) else ''
-                print(f"{color}{val}{RESET}", end=' ')
-        print()
-
-
-
 def print_merged_grid(grid1, grid2):
     rows = len(grid1)
     cols = len(grid1[0])
@@ -220,6 +68,11 @@ num_regions = 0
 
 neighbors = []
 original = []
+
+is_backtracking=False
+target_action=[]
+
+
 
 
 # helpers
@@ -337,12 +190,14 @@ def exists_isolated_island(islands, filled, board):
 class Board:
     """Representação interna de um tabuleiro do Puzzle Nuruomino."""
 
-    def __init__(self, grid, filled, placed, actions):
+    def __init__(self, grid, filled, placed, actions, conflicts):
         self.grid = grid
         self.filled = filled
         self.placed = placed
         self.actions = actions
         self.islands=[]
+        self.conflicts=conflicts
+        self.last_placed=[]
 
 
     def adjacent_regions(self, region:int) -> list:
@@ -567,11 +422,6 @@ class Board:
         return surrounding
 
 
-
-
-
-
-
     def get_value(self, row:int, col:int, grid=None):
         if(grid is None):
             return self.grid[row][col]
@@ -633,7 +483,9 @@ class Board:
 
         num_regions = len(regions)-1
 
-        board = Board(grid, set(), set(), [])
+        conflicts=  [[] for _ in range(len(regions))]
+
+        board = Board(grid, set(), set(), [], conflicts)
         actions = get_all_actions(board)
         board.actions = actions
 
@@ -641,6 +493,7 @@ class Board:
         for region in range(1,num_regions+1):
             neighbors[region] = board.adjacent_regions(region)
 
+        
         
 
 
@@ -717,7 +570,7 @@ def get_all_actions(board):
 # recal actions that belong to region surrounding placed REGION
 def get_partial_actions(board, placed_coords, placed_region):
 
-
+    reduced_regions = set()
     new_actions = [[] for _ in range(0, num_regions +1)]
 
     affected = neighbors[placed_region]
@@ -735,6 +588,9 @@ def get_partial_actions(board, placed_coords, placed_region):
             for (_, piece_letter, coordinates_to_fill, coordinates_to_block) in region_actions:
                 if(board.can_keep_piece(region_number, piece_letter, coordinates_to_fill, coordinates_to_block)):
                     new_region_actions.append((region_number, piece_letter, coordinates_to_fill, coordinates_to_block))
+                # new code, add region that lost actions to the list of reduced_regions
+                else:
+                    reduced_regions.add(region_number)
                 continue
         else:
             new_region_actions = region_actions
@@ -744,7 +600,7 @@ def get_partial_actions(board, placed_coords, placed_region):
 
 
 
-    return new_actions
+    return new_actions, reduced_regions
 
 
 
@@ -758,30 +614,51 @@ class Nuruomino(Problem):
         partir do estado passado como argumento.
         action = (region_number, piece_letter, coordinates_to_fill, coordinates_to_block)
         """
+        global target_action
+        global is_backtracking
         board = state.board
         filled = board.filled
+        actions_by_region = board.actions
 
-        non_empty_regions = [
-            region_actions
-            for region_number, region_actions in enumerate(state.board.actions)
-            if region_number != 0 and region_actions  # region_actions is non-empty
+        if(is_backtracking):
+            if(board.last_placed == target_action):
+                is_backtracking=False
+                target_action=[]
+            return []
+
+
+        # get list of possible actions for every unfilled region
+        unfilled_actions = [
+            (region_number, actions_by_region[region_number])
+            for region_number in range(1, num_regions+1)
+            if region_number not in filled
         ]
 
-        # Check if we found any
-        if non_empty_regions:
-            shortest_actions = min(non_empty_regions, key=lambda x: len(x))
+        impossible_region=0
+
+        for reg_num, actions in unfilled_actions:
+            if len(actions) == 0:
+                impossible_region=reg_num
+                break
+
+        if(impossible_region!=0):
+            target_action=board.conflicts[impossible_region].pop()
+            
+            # if the action was the  privious no need to enter backtrack mode
+            if(target_action==board.last_placed):
+                return []
+            
+            is_backtracking=True
+            #print("this action made impossible:", target_action)
+            return []
+
+
+        if unfilled_actions:
+            _, min_action_list = min(unfilled_actions, key=lambda x: len(x[1]))
+            return min_action_list
         else:
-            shortest_actions = []
-
-        # if(num_regions-len(board.filled) == 1):
-        #     if(len(shortest_actions) > 1):
-        #         # print("last region actions",shortest_actions)
-        #         # print_colored_matrix_with_piece(board.grid, [])
-        #         return []
-
-        # print("aaa",shortest_actions)
-
-        return shortest_actions
+            return []
+        
 
 
     def result(self, state: NuruominoState, action):
@@ -813,19 +690,31 @@ class Nuruomino(Problem):
         # update list of placed pieces
         newPlaced.append(coordinates)
 
+        # new conflicts are the same as the old ones plus the new ones
+        new_conflicts=  [row[:] for row in oldBoard.conflicts]
 
-        board = Board(newGrid, newFilled, newPlaced, oldBoard.actions)
+        # add action [(),(),(),()] to all the regions that lost actions on this turn
+
+        board = Board(newGrid, newFilled, newPlaced, oldBoard.actions, new_conflicts)
 
         resuslt_islands = add_to_islands(oldBoard.islands, region, coordinates)
         board.islands = resuslt_islands
 
-        actions = get_partial_actions(board, coordinates, region)
+        # reduced regions are the regions that lost possible actions beacuse of the action
+        # effectuated on this result
+        actions, reduced_regions = get_partial_actions(board, coordinates, region)
         board.actions = actions
 
 
 
+        (_,_, bad_action, _) = action
+        for reduced in reduced_regions:
+            # on the region "reduced" apend the "bad_action"
+            board.conflicts[reduced].append(bad_action)
 
 
+        # print_board_conflicts(board.conflicts)
+        board.last_placed=bad_action
 
         # print_colored_matrix_with_piece(board.grid, coordinates)
         return NuruominoState(board)
@@ -844,32 +733,6 @@ class Nuruomino(Problem):
         #  state.board.filled == total number of regions     a.k.a ONLY WHEN ALL REGIONS FILLED
         if(len(state.board.filled) != num_regions):
             return False
-
-
-        # all the pieces from placed must touch at least one other piece
-        def are_all_components_connected(components):
-            def are_touching(group1, group2):
-                # Two components are touching if any coordinate from group1 is adjacent to any in group2
-                for (r1, c1) in group1:
-                    for (r2, c2) in group2:
-                        if abs(r1 - r2) + abs(c1 - c2) == 1:
-                            return True
-                return False
-
-            n = len(components)
-            visited = set()
-            stack = [0]
-            visited.add(0)
-
-            while stack:
-                current = stack.pop()
-                for i in range(n):
-                    if i not in visited and are_touching(components[current], components[i]):
-                        visited.add(i)
-                        stack.append(i)
-
-            return len(visited) == n
-
 
         # res = are_all_components_connected(state.board.placed)
 
