@@ -648,7 +648,7 @@ class Nuruomino(Problem):
             if(target_action==board.last_placed):
                 return []
             
-            is_backtracking=True
+            #is_backtracking=True
             #print("this action made impossible:", target_action)
             return []
 
