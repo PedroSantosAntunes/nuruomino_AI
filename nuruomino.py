@@ -493,12 +493,6 @@ class Board:
         for region in range(1,num_regions+1):
             neighbors[region] = board.adjacent_regions(region)
 
-        
-        
-
-
-        # print_actions(actions)
-        # exit()
         return board
 
 
