@@ -8,7 +8,7 @@
 
 
 
-from search import Problem, Node, greedy_search
+from search import Problem, Node, depth_first_tree_search
 from sys import stdin
 
 all_pieces = {
@@ -120,12 +120,17 @@ def pieces_touch(piece1_coors, piece2_coors):
     return False
 
 
+
+
+
 def add_to_islands(islands, new_region, piece_coordinates):
     new_entry = (new_region, piece_coordinates)
     touching_islands = []
     untouched_islands = []
 
     # Separate touching and non-touching islands
+    # touching : islands that touch the placed piece
+    # non-touching: pieces that dont touch the placed piece
     for island in islands:
         found_touch = False
         for _, coords in island:
@@ -138,9 +143,11 @@ def add_to_islands(islands, new_region, piece_coordinates):
             untouched_islands.append(island)
 
     # Merge logic
+    # if the piece doesnt touch a previous island then create a new island
     if not touching_islands:
         new_islands = untouched_islands + [[new_entry]]
     else:
+        # if the piece touches one or more islands join those in a single island
         merged = [new_entry]
         for isl in touching_islands:
             merged.extend(isl)
@@ -149,17 +156,21 @@ def add_to_islands(islands, new_region, piece_coordinates):
     return new_islands
 
 
+"""Check if an island (group of connected pieces) is isolated (all surrounding regions are filled)"""
 def exists_isolated_island(islands, filled):
     for island in islands:
         island_regions = set(reg for reg, _ in island)
         island_neighbors = set()
 
+        # for every island get its neighbor regions 
         for reg in island_regions:
             for nei in neighbors[reg]:
                 if nei not in island_regions:
                     island_neighbors.add(nei)
 
-        # An island is only isolated if all external neighbors are filled
+        
+        # if all the neighbor regions are filled then the island is isolated
+        # if there are no island neighbors means everything is one big island
         if island_neighbors and all(n in filled for n in island_neighbors):
             return True
 
@@ -473,10 +484,6 @@ def get_all_actions(board):
 
 
 
-
-
-
-
 # recal actions that belong to region surrounding placed REGION
 def get_partial_actions(board, placed_region):
 
@@ -590,11 +597,7 @@ class Nuruomino(Problem):
 
     def h(self, node: Node):
         """Função heuristica utilizada para a procura greedy."""
-
-        sum = 0
-        for region_actions in node.state.board.actions:
-            sum += len(region_actions)
-        return sum        # quanto menos acoes mais perto da solucao ou de falhar
+        pass
 
 
 
@@ -605,7 +608,7 @@ def main():
 
     problem = Nuruomino(board)
 
-    goal_node = greedy_search(problem)
+    goal_node = depth_first_tree_search(problem)
 
     print_merged_grid(goal_node.state.board.grid, original)
 
