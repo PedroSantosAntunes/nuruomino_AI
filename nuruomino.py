@@ -8,7 +8,7 @@
 
 
 
-from search import Problem, Node, depth_first_tree_search
+from search import Problem, Node, depth_first_graph_search
 from sys import stdin
 
 all_pieces = {
@@ -58,7 +58,6 @@ def print_merged_grid(grid1, grid2):
             print('\t'.join(row_out), end='')
         else:
             print('\t'.join(row_out))
-
 
 
 board_rows = 0
@@ -120,46 +119,51 @@ def pieces_touch(piece1_coors, piece2_coors):
     return False
 
 
+def add_to_islands(filled, islands, new_region, piece_coordinates):
+    # Determine which *empty* regions the new piece touches
+    regions_touched = set()
+    for i, j in piece_coordinates:
+        if (i, j) in borders[new_region]:
+            for di, dj in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+                ni, nj = i + di, j + dj
+                if 0 <= ni < board_rows and 0 <= nj < board_cols:
+                    reg = original[ni][nj]
+                    if reg != new_region and reg not in filled:
+                        regions_touched.add(reg)
 
-
-
-def add_to_islands(islands, new_region, piece_coordinates):
-    new_entry = (new_region, piece_coordinates)
+    # Ensure everything is a set
+    new_entry = [set([new_region]), set(piece_coordinates), set(regions_touched)]
     touching_islands = []
     untouched_islands = []
 
-    # Separate touching and non-touching islands
-    # touching : islands that touch the placed piece
-    # non-touching: pieces that dont touch the placed piece
     for island in islands:
-        found_touch = False
-        for _, coords in island:
-            if pieces_touch(piece_coordinates, coords):
-                found_touch = True
-                break
-        if found_touch:
+        if pieces_touch(piece_coordinates, island[1]):
             touching_islands.append(island)
         else:
             untouched_islands.append(island)
 
-    # Merge logic
-    # if the piece doesnt touch a previous island then create a new island
     if not touching_islands:
-        new_islands = untouched_islands + [[new_entry]]
+        new_islands = untouched_islands + [new_entry]
     else:
-        # if the piece touches one or more islands join those in a single island
-        merged = [new_entry]
+        # Make a copy to prevent in-place modification of new_entry
+        merged = [set(new_entry[0]), set(new_entry[1]), set(new_entry[2])]
         for isl in touching_islands:
-            merged.extend(isl)
+            merged[0].update(isl[0])
+            merged[1].update(isl[1])
+            merged[2].update(isl[2])
+
+        merged[2] = merged[2] - merged[0]
         new_islands = untouched_islands + [merged]
+
 
     return new_islands
 
 
-"""Check if an island (group of connected pieces) is isolated (all surrounding regions are filled)"""
+
+
 def exists_isolated_island(islands, filled):
     for island in islands:
-        island_regions = set(reg for reg, _ in island)
+        island_regions = island[0]
         island_neighbors = set()
 
         # for every island get its neighbor regions 
@@ -168,13 +172,18 @@ def exists_isolated_island(islands, filled):
                 if nei not in island_regions:
                     island_neighbors.add(nei)
 
-        
+
         # if all the neighbor regions are filled then the island is isolated
         # if there are no island neighbors means everything is one big island
         if island_neighbors and all(n in filled for n in island_neighbors):
             return True
 
+        if island_neighbors and not island[2]:
+            return True
+
     return False
+
+
 
 
 
@@ -274,9 +283,12 @@ class Board:
 
 
 
-        result_islands = add_to_islands(self.islands, region_number, piece_coors)
+        result_islands = add_to_islands(self.filled, self.islands, region_number, piece_coors)
 
         result_filled = self.filled | {region_number}
+
+        # sem verificar isolados
+        # return True
 
         isolated = exists_isolated_island(result_islands, result_filled)
         
@@ -524,6 +536,8 @@ class Nuruomino(Problem):
         partir do estado passado como argumento.
         action = (region_number, piece_letter, coordinates_to_fill, coordinates_to_block)
         """
+        
+        
         board = state.board
         filled = board.filled
         actions_by_region = board.actions
@@ -535,9 +549,14 @@ class Nuruomino(Problem):
             if region_number not in filled
         ]
 
+        # sem ordenar com MRV
+
 
         if unfilled_actions:
             _, min_action_list = min(unfilled_actions, key=lambda x: len(x[1]))
+
+            # _, list = unfilled_actions[0]
+            # return list
             return min_action_list
         else:
             return []
@@ -570,13 +589,14 @@ class Nuruomino(Problem):
 
         board = Board(newGrid, newFilled, oldBoard.actions)
 
-        resuslt_islands = add_to_islands(oldBoard.islands, region, coordinates)
+        resuslt_islands = add_to_islands(oldBoard.filled, oldBoard.islands, region, coordinates)
         board.islands = resuslt_islands
 
         # reduced regions are the regions that lost possible actions beacuse of the action
         # effectuated on this result
         actions = get_partial_actions(board, region)
         board.actions = actions
+
 
         return NuruominoState(board)
 
@@ -585,6 +605,8 @@ class Nuruomino(Problem):
         """Retorna True se e só se o estado passado como argumento é
         um estado objetivo. Deve verificar se todas as posições do tabuleiro
         estão preenchidas de acordo com as regras do problema."""
+
+        
 
         #  state.board.filled == total number of regions     a.k.a ONLY WHEN ALL REGIONS FILLED
         if(len(state.board.filled) != num_regions):
@@ -608,11 +630,9 @@ def main():
 
     problem = Nuruomino(board)
 
-    goal_node = depth_first_tree_search(problem)
+    goal_node = depth_first_graph_search(problem)
 
     print_merged_grid(goal_node.state.board.grid, original)
-
-
 
 
 
